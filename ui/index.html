@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>乐游指纹浏览器 · LYPOWER v2.0.0</title>
+<style>
+  :root {
+    --a1: #3b82f6;
+    --a2: #06b6d4;
+    --base-rgb: 9, 14, 28;
+    --surf-rgb: 15, 23, 42;
+    --side-rgb: 8, 13, 26;
+    --glow1: rgba(59, 130, 246, 0.24);
+    --glow2: rgba(6, 182, 212, 0.20);
+    --bg-a: 0.68;
+    --card-a: 0.54;
+    --text: #e2e8f0;
+    --text-strong: #f8fafc;
+    --text-muted: #94a3b8;
+    --border: rgba(255, 255, 255, 0.13);
+    --border-accent: rgba(125, 211, 252, 0.26);
+    --input-bg: rgba(15, 23, 42, 0.70);
+    --ghost-bg: rgba(255, 255, 255, 0.06);
+    --hover-bg: rgba(255, 255, 255, 0.12);
+    --row-pad: 11px;
+    --modal-bg: rgba(11, 18, 34, 0.94);
+  }
+  body.light-theme {
+    --text: #1e293b;
+    --text-strong: #0f172a;
+    --text-muted: #475569;
+    --border: rgba(15, 23, 42, 0.12);
+    --border-accent: rgba(37, 99, 235, 0.25);
+    --input-bg: rgba(255, 255, 255, 0.82);
+    --ghost-bg: rgba(15, 23, 42, 0.045);
+    --hover-bg: rgba(15, 23, 42, 0.09);
+    --modal-bg: rgba(244, 248, 255, 0.96);
+  }
+  body.compact-mode { --row-pad: 6px; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    font-size: 13px; color: var(--text);
+    background: rgba(var(--base-rgb), var(--bg-a));
+    user-select: none;
+  }
+  body.aurora::before, body.aurora::after {
+    content: ""; position: fixed; pointer-events: none; z-index: 0; border-radius: 50%;
+    filter: blur(70px);
+  }
+  body.aurora::before {
+    width: 480px; height: 480px; top: -120px; left: 100px;
+    background: radial-gradient(circle, var(--glow1), transparent 70%);
+  }
+  body.aurora::after {
+    width: 460px; height: 460px; bottom: -140px; right: -80px;
+    background: radial-gradient(circle, var(--glow2), transparent 70%);
+  }
+
+  .app { position: relative; z-index: 1; display: flex; width: 100%; height: 100%; }
+
+  /* 侧边栏 */
+  .sidebar {
+    width: 222px; flex-shrink: 0; display: flex; flex-direction: column;
+    padding: 18px 14px 14px; gap: 6px;
+    background: rgba(var(--side-rgb), calc(var(--card-a) + 0.10));
+    backdrop-filter: blur(20px) saturate(150%);
+    border-right: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px 16px; }
+  .logo-box {
+    width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--a1), var(--a2));
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 16px; letter-spacing: 0.5px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255,255,255,0.45);
+  }
+  .brand-title { font-size: 19px; font-weight: 800; letter-spacing: 1.4px; color: var(--text-strong); line-height: 1.1; }
+  .brand-sub { font-size: 11px; color: var(--a2); font-weight: 600; margin-top: 2px; }
+
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 10px 14px; border-radius: 10px; border: 1px solid transparent;
+    background: transparent; color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.16s ease; text-align: left;
+  }
+  .nav-btn:hover { background: var(--ghost-bg); border-color: var(--border); color: var(--text-strong); }
+  .nav-btn.active {
+    background: linear-gradient(90deg, var(--a1), var(--a2));
+    border-color: rgba(255,255,255,0.32); color: #fff; font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+  }
+
+  .stats-pod {
+    margin-top: auto; padding: 12px; border-radius: 12px;
+    background: var(--ghost-bg); border: 1px solid var(--border);
+    font-size: 11.5px; line-height: 1.75; color: var(--text-muted);
+  }
+  .stats-pod strong { color: var(--text-strong); font-size: 12.5px; display: block; }
+  .rust-tag {
+    display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 10px; font-weight: 700;
+    background: rgba(249, 115, 22, 0.20); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.35);
+    margin-left: 4px;
+  }
+
+  /* 主内容区 */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
+  .page { display: none; flex-direction: column; height: 100%; padding: 20px 22px 16px; gap: 13px; overflow-y: auto; }
+  .page.active { display: flex; }
+
+  .page-hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+  .page-title { font-size: 20px; font-weight: 700; color: var(--text-strong); }
+  .page-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .card {
+    background: rgba(var(--surf-rgb), var(--card-a));
+    backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid var(--border-accent);
+    border-radius: 13px; padding: 12px 14px;
+  }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--a2); margin-bottom: 10px; }
+
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+
+  /* 按钮 */
+  .btn {
+    padding: 6px 13px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--ghost-bg); color: var(--text-strong); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.14s ease; display: inline-flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--hover-bg); border-color: var(--a1); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--a1), var(--a2)); color: #fff;
+    border-color: rgba(255,255,255,0.32); font-weight: 600;
+  }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #fff; border-color: rgba(167,243,208,0.35); font-weight: 600; }
+  .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border-color: rgba(254,202,202,0.35); font-weight: 600; }
+  .btn-sm { padding: 4px 9px; font-size: 12px; border-radius: 7px; }
+
+  /* 输入控件 */
+  input[type="text"], input[type="number"], input[type="password"], select, textarea {
+    background: var(--input-bg); color: var(--text-strong); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-size: 12.5px; outline: none; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--a1); box-shadow: 0 0 0 2px rgba(59,130,246,0.18); }
+  textarea { resize: vertical; user-select: text; }
+  input[type="text"], input[type="number"] { user-select: text; }
+  select option { background: #0f172a; color: #f8fafc; }
+  body.light-theme select option { background: #ffffff; color: #0f172a; }
+
+  /* 表格 */
+  .table-wrap {
+    flex: 1; min-height: 220px; overflow: auto; border-radius: 13px;
+    background: rgba(var(--surf-rgb), var(--card-a));
+    backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid var(--border-accent);
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    position: sticky; top: 0; z-index: 2; text-align: left; padding: 10px 10px;
+    font-size: 12px; font-weight: 600; color: var(--text-muted);
+    background: rgba(var(--side-rgb), 0.88); border-bottom: 1px solid var(--border);
+  }
+  td { padding: var(--row-pad) 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:hover td { background: rgba(56, 189, 248, 0.07); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+    border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .pill-run { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.42); }
+  .pill-stop { background: var(--ghost-bg); color: var(--text-muted); border: 1px solid var(--border); }
+  .sub-line { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* 主题预设网格 */
+  .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .preset-card {
+    padding: 11px 13px; border-radius: 11px; cursor: pointer;
+    background: var(--ghost-bg); border: 1px solid var(--border); transition: all 0.15s;
+  }
+  .preset-card:hover { border-color: var(--a1); transform: translateY(-1px); }
+  .preset-card.selected { border: 2px solid var(--a1); background: rgba(59, 130, 246, 0.14); }
+  .preset-bar { height: 8px; border-radius: 4px; margin-bottom: 8px; }
+  .preset-name { font-weight: 700; font-size: 13px; color: var(--text-strong); }
+  .preset-desc { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+  /* 表单与滑块 */
+  .form-grid { display: grid; grid-template-columns: 130px 1fr; gap: 10px 12px; align-items: center; }
+  .form-label { font-size: 12.5px; color: var(--text-muted); text-align: right; }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  input[type="range"] { flex: 1; accent-color: var(--a1); cursor: pointer; }
+  .slider-val { width: 46px; font-weight: 700; color: var(--text-strong); text-align: right; }
+
+  /* 代码块 */
+  .code-box {
+    flex: 1; width: 100%; min-height: 280px; font-family: Consolas, monospace; font-size: 12px;
+    background: rgba(6, 10, 22, 0.85); color: #e2e8f0; border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; line-height: 1.55; user-select: text;
+  }
+
+  /* 弹窗 Modal */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    background: rgba(0, 0, 0, 0.56); backdrop-filter: blur(6px);
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    width: 780px; max-width: 96vw; max-height: 90vh; display: flex; flex-direction: column;
+    background: var(--modal-bg); border: 1px solid var(--border-accent);
+    border-radius: 14px; box-shadow: 0 24px 64px rgba(0,0,0,0.45); overflow: hidden;
+  }
+  .modal-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    font-size: 15px; font-weight: 700; color: var(--text-strong);
+  }
+  .modal-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .modal-ftr { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .tab-btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--text-muted); cursor: pointer; font-weight: 500;
+  }
+  .tab-btn.active { background: rgba(59,130,246,0.18); border-color: var(--border-accent); color: var(--a2); font-weight: 700; }
+  .tab-pane { display: none; flex-direction: column; gap: 10px; }
+  .tab-pane.active { display: flex; }
+
+  .banner {
+    padding: 9px 12px; border-radius: 9px; font-size: 12px;
+    background: var(--ghost-bg); border: 1px solid var(--border); color: var(--text-muted);
+  }
+  .banner.ok { background: rgba(16,185,129,0.15); border-color: rgba(52,211,153,0.35); color: #34d399; }
+  .banner.err { background: rgba(239,68,68,0.16); border-color: rgba(248,113,113,0.35); color: #f87171; }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 24px; z-index: 90;
+    padding: 10px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+    background: rgba(15, 23, 42, 0.94); color: #f8fafc; border: 1px solid var(--a1);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35); opacity: 0; transform: translateY(10px);
+    pointer-events: none; transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--a1); }
+</style>
+</head>
+<body class="aurora">
+<div class="app">
+  <!-- 左侧导航栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo-box">LY</div>
+      <div>
+        <div class="brand-title">LYPOWER</div>
+        <div class="brand-sub">乐游指纹浏览器 v2.0.0</div>
+      </div>
+    </div>
+
+    <button class="nav-btn active" onclick="switchPage('profiles', this)">🧭 环境管理</button>
+    <button class="nav-btn" onclick="switchPage('proxies', this)">🌐 代理管理</button>
+    <button class="nav-btn" onclick="switchPage('extensions', this)">🧩 扩展中心</button>
+    <button class="nav-btn" onclick="switchPage('sync', this)">🪟 窗口同步</button>
+    <button class="nav-btn" onclick="switchPage('api', this)">⚡ Local API</button>
+    <button class="nav-btn" onclick="switchPage('theme', this)">🎨 主题外观</button>
+    <button class="nav-btn" onclick="switchPage('settings', this)">⚙️ 内核与设置</button>
+
+    <div class="stats-pod">
+      <strong id="statRunning">运行中环境：0 个</strong>
+      <div id="statApi">Local API：:50325 🟢</div>
+      <div id="statKernel">首选内核：检测中...</div>
+    </div>
+  </aside>
+
+  <!-- 右侧内容区 -->
+  <main class="main">
+    <!-- 1. 环境管理 -->
+    <section id="page-profiles" class="page active">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">环境管理</div>
+          <div class="page-sub">纯 Rust Tokio 异步核心 · 独立缓存目录、硬件指纹隔离与免弹窗代理通道</div>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="restoreBackup()">📦 导入备份</button>
+          <button class="btn btn-primary" onclick="openProfileModal(null)">＋ 新建环境</button>
+        </div>
+      </div>
+
+      <div class="card row">
+        <label class="row" style="cursor:pointer"><input type="checkbox" id="chkAll" onchange="toggleSelectAll(this.checked)" /> 全选</label>
+        <select id="filterGroup" onchange="loadProfiles()" style="min-width:126px"></select>
+        <button class="btn btn-sm" onclick="createGroupPrompt()">＋ 分组</button>
+        <input type="text" id="searchInput" placeholder="搜索名称 / 备注 / 标签 / IP..." oninput="loadProfiles()" style="width:210px" />
+        <div class="spacer"></div>
+        <button class="btn btn-success btn-sm" onclick="batchStart()">▶ 批量启动</button>
+        <button class="btn btn-sm" onclick="batchStop()">■ 批量关闭</button>
+        <button class="btn btn-sm" onclick="tileWindows(0)">🪟 平铺窗口</button>
+        <button class="btn btn-sm" onclick="batchDelete()">删除选中</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px"></th>
+              <th style="width:195px">序号 / 环境名称</th>
+              <th style="width:118px">状态</th>
+              <th style="width:185px">内核与指纹</th>
+              <th style="width:165px">代理 / 出口</th>
+              <th>备注</th>
+              <th style="width:290px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="profilesTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. 代理管理 -->
+    <section id="page-proxies" class="page">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">代理管理</div>
+          <div class="page-sub">内置纯 Rust Tokio 异步中转 · 支持 HTTP / HTTPS / SOCKS5 含账密免弹窗与远程 DNS 防泄漏</div>
+        </div>
+        <div class="row">
+          <button class="btn btn-success" id="btnTestAllPx" onclick="testAllProxies()">🔍 一键全部测速</button>
+          <button class="btn btn-primary" onclick="openModal('proxyModal')">＋ 添加 / 批量导入</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:160px">名称</th>
+              <th style="width:76px">协议</th>
+              <th>代理地址</th>
+              <th style="width:70px">认证</th>
+              <th style="width:185px">出口 IP / 地区</th>
+              <th style="width:155px">时区 / 延迟</th>
+              <th style="width:130px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="proxiesTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 扩展中心 -->
+    <section id="page-extensions" class="page">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">扩展中心</div>
+          <div class="page-sub">添加解压后的 Chrome 扩展目录（含 manifest.json），支持按环境批量预装</div>
+        </div>
+        <button class="btn btn-primary" onclick="pickExtensionFolder()">＋ 添加本地扩展文件夹</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:220px">扩展名称</th>
+              <th>本地目录</th>
+              <th style="width:135px">新建默认预装</th>
+              <th style="width:95px">操作</th>
+            </tr>
+          </thead>
+          <tbody id="extsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. 窗口同步 -->
+    <section id="page-sync" class="page">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">多窗口平铺与实时同步</div>
+          <div class="page-sub">Windows 原生 API 一键排列 + 1 控 N 实时键鼠同步与动作群发</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">窗口自动排布</div>
+        <div class="row">
+          <button class="btn btn-primary" onclick="tileWindows(0)">⊞ 自动网格平铺</button>
+          <button class="btn" onclick="tileWindows(2)">2 列平铺</button>
+          <button class="btn" onclick="tileWindows(3)">3 列平铺</button>
+          <button class="btn" onclick="apiPost('/api/v1/windows/cascade', {}).then(r=>toast('已层叠排列 '+r.count+' 个窗口'))">❐ 层叠排列</button>
+          <button class="btn" onclick="apiPost('/api/v1/windows/restore', {})">全部还原</button>
+          <button class="btn" onclick="apiPost('/api/v1/windows/minimize', {})">全部最小化</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="card-title">主控 → 受控 实时键鼠同步（按视口比例 CDP 派发，不抢焦点）</div>
+        <div class="row">
+          <span>主控窗口：</span>
+          <select id="syncMaster" style="min-width:260px"></select>
+          <button class="btn btn-sm" onclick="loadSyncPage()">刷新窗口</button>
+          <button class="btn btn-success" id="btnToggleSync" onclick="toggleSync()">▶ 开启实时键鼠同步</button>
+        </div>
+        <div id="syncBanner" class="banner">当前状态：未开启同步。请先启动至少 2 个环境，选择主控并勾选受控窗口。</div>
+        <div id="syncSlavesBox" style="display:flex;flex-direction:column;gap:6px;max-height:165px;overflow-y:auto"></div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="card-title">快捷动作群发广播</div>
+        <div class="row">
+          <input type="text" id="bcUrl" placeholder="输入要同步打开的网址，例如 https://browserleaks.com/javascript" style="flex:1" />
+          <button class="btn btn-primary" onclick="broadcast('navigate', $('#bcUrl').value)">同步跳转</button>
+          <button class="btn" onclick="broadcast('new_tab', $('#bcUrl').value)">同步新标签页</button>
+        </div>
+        <div class="row">
+          <input type="text" id="bcText" placeholder="输入要同步群发到当前焦点的文本..." style="flex:1" />
+          <button class="btn" onclick="broadcast('text', $('#bcText').value)">同步输入文本</button>
+          <button class="btn" onclick="broadcast('reload', '')">🔄 刷新</button>
+          <button class="btn" onclick="broadcast('back', '')">⬅ 后退</button>
+          <button class="btn" onclick="broadcast('forward', '')">➡ 前进</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Local API -->
+    <section id="page-api" class="page">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">Local API 与自动化 (Playwright / Selenium)</div>
+          <div class="page-sub">内置高性能 Rust Axum 本地接口，仅监听 127.0.0.1，支持随时脚本启停环境与读写 Cookie</div>
+        </div>
+      </div>
+      <div class="card row">
+        <span id="apiHealthBadge" class="pill pill-run">🟢 运行中 http://127.0.0.1:50325</span>
+        <div class="spacer"></div>
+        <span>选择环境生成代码：</span>
+        <select id="apiProfileSelect" onchange="renderApiSnippet()" style="min-width:240px"></select>
+        <button class="btn btn-primary" onclick="copyText($('#apiCode').value)">📋 复制示例代码</button>
+      </div>
+      <textarea id="apiCode" class="code-box" readonly></textarea>
+    </section>
+
+    <!-- 6. 主题外观 -->
+    <section id="page-theme" class="page">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">主题与毛玻璃工坊</div>
+          <div class="page-sub">Windows 11 原生 GPU 硬件毛玻璃 + CSS 实时模糊融合 · 极低资源占用，所有滑块实时预览</div>
+        </div>
+        <button class="btn" onclick="resetTheme()">↺ 恢复默认主题</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">精选玻璃主题预设（点击即刻切换）</div>
+        <div id="presetGrid" class="preset-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">毛玻璃材质、透明度与自定义主题色（实时生效）</div>
+        <div class="form-grid">
+          <div class="form-label">自定义强调色：</div>
+          <div class="row">
+            <input type="color" id="customAccentInput" value="#3b82f6" onchange="onCustomAccent(this.value)" style="width:42px;height:32px;padding:2px;border-radius:8px;cursor:pointer" />
+            <span id="accentHexLbl" style="color:var(--text-muted)">使用预设色</span>
+            <button class="btn btn-sm" onclick="clearCustomAccent()">清除自定义色</button>
+          </div>
+
+          <div class="form-label">毛玻璃材质：</div>
+          <select id="themeBackdrop" onchange="onThemeControlChange(true)">
+            <option value="acrylic">通透亚克力毛玻璃 (Win11 Acrylic，模糊质感最强)</option>
+            <option value="mica">柔和云母 (Win11 Mica，随桌面壁纸变色)</option>
+            <option value="mica_alt">丝滑标签云母 (Win11 Mica Alt，质感更深邃)</option>
+            <option value="none">纯色极速模式 (关闭毛玻璃，最省 GPU 与电量)</option>
+          </select>
+
+          <div class="form-label">背景玻璃浓度：</div>
+          <div class="slider-row">
+            <input type="range" id="slBg" min="45" max="100" value="68" oninput="onThemeSlider(false)" onchange="onThemeSlider(true)" />
+            <span id="lblBg" class="slider-val">68%</span>
+          </div>
+
+          <div class="form-label">卡片磨砂浓度：</div>
+          <div class="slider-row">
+            <input type="range" id="slCard" min="30" max="95" value="54" oninput="onThemeSlider(false)" onchange="onThemeSlider(true)" />
+            <span id="lblCard" class="slider-val">54%</span>
+          </div>
+
+          <div class="form-label">整体窗口不透明度：</div>
+          <div class="slider-row">
+            <input type="range" id="slWin" min="75" max="100" value="100" oninput="onThemeSlider(false)" onchange="onThemeSlider(true)" />
+            <span id="lblWin" class="slider-val">100%</span>
+          </div>
+
+          <div class="form-label">显示与省电：</div>
+          <div class="row">
+            <label class="row" style="cursor:pointer"><input type="checkbox" id="cbAurora" checked onchange="onThemeControlChange(true)" /> 开启极光氛围光晕</label>
+            <label class="row" style="cursor:pointer;margin-left:14px"><input type="checkbox" id="cbCompact" onchange="onThemeControlChange(true)" /> 紧凑表格模式</label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 内核与设置 -->
+    <section id="page-settings" class="page">
+      <div class="page-hdr">
+        <div>
+          <div class="page-title">内核管理与系统设置</div>
+          <div class="page-sub">双模式内核：开箱即用 Chrome / Edge，放入开源 Fingerprint-Chromium 自动解锁 C++ 引擎级防检测</div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="card-title">已探测到的浏览器内核</div>
+        <div id="kernelsBox" style="line-height:1.8"></div>
+        <div class="row">
+          <input type="text" id="fpPathInput" placeholder="指定 Fingerprint-Chromium 的 chrome.exe 路径..." style="flex:1" />
+          <button class="btn" onclick="pickKernelPath()">浏览 chrome.exe</button>
+          <button class="btn btn-primary" onclick="saveFpPath()">保存并重新探测</button>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="apiPost('/api/v1/open-url', {url:'https://github.com/adryfish/fingerprint-chromium/releases'})">🌐 打开 Fingerprint-Chromium 官方下载页</button>
+          <button class="btn" onclick="apiPost('/api/v1/open-folder', {target:'kernels'})">📂 打开内核存放目录</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">资源优化与默认配置</div>
+        <div class="form-grid">
+          <div class="form-label">低内存模式：</div>
+          <label class="row" style="cursor:pointer"><input type="checkbox" id="cbLowMem" checked /> 限制单窗口渲染进程数、开启内存节省模式、禁用后台遥测</label>
+
+          <div class="form-label">默认启动网址：</div>
+          <input type="text" id="defaultUrlInput" placeholder="新建环境留空启动网址时的默认打开页面" />
+
+          <div class="form-label">Local API 端口：</div>
+          <input type="number" id="apiPortInput" value="50325" min="1024" max="65535" style="width:130px" />
+
+          <div></div>
+          <div class="row">
+            <button class="btn btn-primary" onclick="saveGeneralSettings()">💾 保存系统设置</button>
+            <button class="btn" onclick="apiPost('/api/v1/open-folder', {target:'data'})">📂 打开本地数据目录</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 弹窗 1：新建 / 编辑指纹环境 -->
+<div id="profileModal" class="modal-mask">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span id="pmTitle">新建指纹环境</span>
+      <button class="btn btn-sm" onclick="closeModal('profileModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchModalTab('pm-basic', this)">基础信息</button>
+        <button class="tab-btn" onclick="switchModalTab('pm-proxy', this)">代理网络</button>
+        <button class="tab-btn" onclick="switchModalTab('pm-fp', this)">指纹参数</button>
+        <button class="tab-btn" onclick="switchModalTab('pm-ext', this)">扩展与 Cookie</button>
+      </div>
+
+      <!-- Tab 1 -->
+      <div id="pm-basic" class="tab-pane active">
+        <div class="form-grid">
+          <div class="form-label">环境名称：</div><input type="text" id="pmName" placeholder="留空自动编号，如 乐游环境-001" />
+          <div class="form-label">所属分组：</div><select id="pmGroup"></select>
+          <div class="form-label">浏览器内核：</div>
+          <select id="pmKernel" onchange="$('#pmKernelPathRow').style.display=this.value==='custom'?'contents':'none'">
+            <option value="auto">自动优选（Fingerprint-Chromium 优先，否则 Chrome/Edge）</option>
+            <option value="fingerprint_chromium">Fingerprint-Chromium（C++ 内核级防检测）</option>
+            <option value="chrome">Google Chrome（本机内核 + 持久 CDP 隐身）</option>
+            <option value="edge">Microsoft Edge（本机内核 + 持久 CDP 隐身）</option>
+            <option value="custom">自定义可执行文件</option>
+          </select>
+          <div id="pmKernelPathRow" style="display:none">
+            <div class="form-label">自定义路径：</div>
+            <input type="text" id="pmKernelPath" placeholder="C:\...\chrome.exe" />
+          </div>
+          <div class="form-label">窗口尺寸：</div>
+          <div class="row">
+            <input type="number" id="pmWinW" value="1280" style="width:90px" /> ×
+            <input type="number" id="pmWinH" value="860" style="width:90px" />
+          </div>
+          <div class="form-label">标签：</div><input type="text" id="pmTags" placeholder="可选，如：美区, 社媒" />
+          <div class="form-label">启动网址：</div><textarea id="pmUrls" rows="2" placeholder="每行一个网址，留空使用全局默认网址"></textarea>
+          <div class="form-label">备注说明：</div><textarea id="pmNotes" rows="2" placeholder="仅本地保存"></textarea>
+        </div>
+      </div>
+
+      <!-- Tab 2 -->
+      <div id="pm-proxy" class="tab-pane">
+        <div class="form-grid">
+          <div class="form-label">代理模式：</div>
+          <select id="pmProxyMode" onchange="updateProxyModeUi()">
+            <option value="direct">直连（不使用独立代理）</option>
+            <option value="custom">自定义代理（HTTP / HTTPS / SOCKS5 含账密）</option>
+            <option value="pool">从代理池选择</option>
+          </select>
+        </div>
+        <div id="pmPoolBox" style="display:none" class="form-grid">
+          <div class="form-label">选择代理池：</div><select id="pmProxyPool"></select>
+        </div>
+        <div id="pmCustomBox" style="display:none" class="form-grid">
+          <div class="form-label">快捷粘贴：</div>
+          <div class="row">
+            <input type="text" id="pmQuickProxy" placeholder="socks5://user:pass@host:port 或 host:port:user:pass" style="flex:1" />
+            <button class="btn btn-sm" onclick="parseQuickProxy()">智能解析</button>
+          </div>
+          <div class="form-label">协议类型：</div>
+          <select id="pmProxyProto"><option value="socks5">socks5</option><option value="http">http</option><option value="https">https</option></select>
+          <div class="form-label">主机 / 端口：</div>
+          <div class="row">
+            <input type="text" id="pmProxyHost" placeholder="127.0.0.1" style="flex:1" />
+            <input type="number" id="pmProxyPort" value="7890" style="width:100px" />
+          </div>
+          <div class="form-label">代理账号：</div><input type="text" id="pmProxyUser" placeholder="可选" />
+          <div class="form-label">代理密码：</div><input type="text" id="pmProxyPass" placeholder="可选" />
+        </div>
+        <div class="row" style="margin-top:4px">
+          <button class="btn btn-success" id="btnPmTestPx" onclick="testProfileProxy()">🔍 检测代理并自动同步时区/语言</button>
+        </div>
+        <div id="pmProxyBanner" class="banner">提示：点击上方检测按钮，可自动获取出口 IP、地区、延迟并同步到指纹参数。</div>
+      </div>
+
+      <!-- Tab 3 -->
+      <div id="pm-fp" class="tab-pane">
+        <div class="row">
+          <span>目标系统：</span>
+          <select id="fpOs"><option value="Windows">Windows</option><option value="macOS">macOS</option><option value="Linux">Linux</option></select>
+          <button class="btn btn-primary btn-sm" onclick="randomizeFp()">🎲 一键随机生成全新真实指纹</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-label">指纹种子：</div><input type="number" id="fpSeed" />
+          <div class="form-label">User-Agent：</div><input type="text" id="fpUa" />
+          <div class="form-label">分辨率 / DPR：</div>
+          <div class="row">
+            <input type="number" id="fpSw" style="width:85px" /> × <input type="number" id="fpSh" style="width:85px" />
+            DPR <input type="number" id="fpDpr" step="0.25" style="width:72px" />
+          </div>
+          <div class="form-label">CPU / 内存：</div>
+          <div class="row">
+            <select id="fpCpu"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>16</option></select> 核
+            <select id="fpMem" style="margin-left:10px"><option>4</option><option>8</option><option>16</option><option>32</option></select> GB
+          </div>
+          <div class="form-label">WebGL Vendor：</div><input type="text" id="fpVendor" />
+          <div class="form-label">WebGL Renderer：</div><input type="text" id="fpRenderer" />
+          <div class="form-label">时区：</div><input type="text" id="fpTz" placeholder="America/New_York" />
+          <div class="form-label">语言：</div><input type="text" id="fpLang" placeholder="en-US" />
+          <div class="form-label">WebRTC 策略：</div>
+          <select id="fpWebrtc">
+            <option value="disabled">禁用非代理 UDP（最安全，防本地 IP 泄漏）</option>
+            <option value="public_only">仅公网接口</option>
+            <option value="allow">默认允许</option>
+          </select>
+          <div class="form-label">防追踪噪点：</div>
+          <div class="row">
+            <label><input type="checkbox" id="fpCanvas" checked /> Canvas</label>
+            <label><input type="checkbox" id="fpWebgl" checked /> WebGL</label>
+            <label><input type="checkbox" id="fpAudio" checked /> Audio</label>
+            <label><input type="checkbox" id="fpRects" checked /> ClientRects</label>
+            <label><input type="checkbox" id="fpNative" checked /> FP-Chromium 内核优先</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4 -->
+      <div id="pm-ext" class="tab-pane">
+        <div class="card-title" style="margin-bottom:2px">勾选预装扩展</div>
+        <div id="pmExtChecks" style="display:flex;flex-direction:column;gap:6px;max-height:130px;overflow-y:auto"></div>
+        <div class="card-title" style="margin-top:8px;margin-bottom:2px">预设导入 Cookie（支持 JSON / Netscape，下次启动自动注入）</div>
+        <textarea id="pmCookies" rows="6" placeholder="可留空，粘贴 EditThisCookie JSON 数组或 Netscape cookies.txt..."></textarea>
+      </div>
+    </div>
+    <div class="modal-ftr">
+      <button class="btn" onclick="closeModal('profileModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveProfileModal()">💾 保存环境</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 2：Cookie 管理器 -->
+<div id="cookieModal" class="modal-mask">
+  <div class="modal" style="width:680px">
+    <div class="modal-hdr">
+      <span id="ckTitle">Cookie 管理</span>
+      <button class="btn btn-sm" onclick="closeModal('cookieModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="ckBanner" class="banner"></div>
+      <div class="row">
+        <button class="btn btn-sm" onclick="exportCookies('json')">📤 实时导出 JSON</button>
+        <button class="btn btn-sm" onclick="exportCookies('netscape')">📤 实时导出 Netscape</button>
+        <button class="btn btn-sm" onclick="copyText($('#ckText').value)">📋 复制全部</button>
+      </div>
+      <textarea id="ckText" rows="13" placeholder="在此粘贴 JSON Cookie 数组或 Netscape cookies.txt..."></textarea>
+    </div>
+    <div class="modal-ftr">
+      <button class="btn" onclick="closeModal('cookieModal')">关闭</button>
+      <button class="btn btn-primary" onclick="importCookies()">📥 写入 Cookie 到环境</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹窗 3：批量导入代理 -->
+<div id="proxyModal" class="modal-mask">
+  <div class="modal" style="width:560px">
+    <div class="modal-hdr">
+      <span>添加 / 批量导入代理</span>
+      <button class="btn btn-sm" onclick="closeModal('proxyModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="row">
+        <span>默认协议：</span>
+        <select id="batchPxProto"><option value="socks5">socks5</option><option value="http">http</option><option value="https">https</option></select>
+      </div>
+      <div class="banner">每行一条，支持 socks5://user:pass@host:port、http://host:port、host:port:user:pass、host:port</div>
+      <textarea id="batchPxText" rows="10" placeholder="在此粘贴代理列表，每行一条..."></textarea>
+    </div>
+    <div class="modal-ftr">
+      <button class="btn" onclick="closeModal('proxyModal')">取消</button>
+      <button class="btn btn-primary" onclick="submitBatchProxies()">导入到代理池</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+const THEME_PRESETS = {
+  aurora_blue:   { name:'极光深海', desc:'深空蓝玻璃 + 冰晶青极光（默认）', is_dark:true,  base:'9, 14, 28',     surf:'15, 23, 42',   side:'8, 13, 26',     a1:'#3b82f6', a2:'#06b6d4', g1:'rgba(59,130,246,0.24)', g2:'rgba(6,182,212,0.20)', border:'#2d4a6e' },
+  cyber_violet:  { name:'赛博紫霞', desc:'暗夜紫曜玻璃 + 霓虹紫粉光晕',   is_dark:true,  base:'15, 10, 28',    surf:'26, 18, 46',   side:'12, 8, 24',     a1:'#8b5cf6', a2:'#ec4899', g1:'rgba(139,92,246,0.25)', g2:'rgba(236,72,153,0.22)', border:'#5b3b8c' },
+  emerald_mint:  { name:'翡翠星云', desc:'深邃森绿玻璃 + 翡翠薄荷微光',   is_dark:true,  base:'7, 20, 18',     surf:'13, 34, 30',   side:'6, 17, 15',     a1:'#10b981', a2:'#14b8a6', g1:'rgba(16,185,129,0.24)', g2:'rgba(20,184,166,0.20)', border:'#1f5e4d' },
+  amber_gold:    { name:'琥珀流金', desc:'黑金暖棕玻璃 + 琥珀流光强调',   is_dark:true,  base:'22, 16, 11',    surf:'36, 27, 19',   side:'18, 13, 9',     a1:'#f59e0b', a2:'#f97316', g1:'rgba(245,158,11,0.22)', g2:'rgba(249,115,22,0.20)', border:'#785322' },
+  obsidian_mono: { name:'极简黑曜', desc:'纯净炭黑磨砂 + 冰银低干扰风格', is_dark:true,  base:'12, 13, 16',    surf:'24, 26, 31',   side:'10, 11, 14',    a1:'#64748b', a2:'#94a3b8', g1:'rgba(148,163,184,0.16)', g2:'rgba(100,116,139,0.14)', border:'#3f4652' },
+  frosted_light: { name:'冰晶浅白', desc:'通透亮色磨砂玻璃 + 晴空蓝点缀', is_dark:false, base:'240, 246, 255', surf:'255, 255, 255',side:'232, 241, 252', a1:'#2563eb', a2:'#0ea5e9', g1:'rgba(59,130,246,0.16)', g2:'rgba(14,165,233,0.15)', border:'#b8d0eb' },
+};
+
+let G = {
+  apiPort: 50325,
+  groups: [],
+  profiles: [],
+  proxies: [],
+  extensions: [],
+  editingId: null,
+  editingFp: null,
+  lastTestedIp: null,
+  cookieProfileId: null,
+  syncActive: false,
+  theme: { preset:'aurora_blue', custom_accent:'', backdrop:'acrylic', bg_opacity:68, card_opacity:54, window_opacity:100, aurora_glow:true, compact_mode:false }
+};
+
+async function apiGet(url) { return (await fetch(url)).json(); }
+async function apiPost(url, body) {
+  return (await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) })).json();
+}
+async function apiPut(url, body) {
+  return (await fetch(url, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {}) })).json();
+}
+async function apiDel(url) { return (await fetch(url, { method:'DELETE' })).json(); }
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function copyText(txt) { navigator.clipboard.writeText(txt || '').then(() => toast('已复制到剪贴板')); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function openModal(id) { $('#'+id).classList.add('open'); }
+function closeModal(id) { $('#'+id).classList.remove('open'); }
+
+function switchPage(name, btn) {
+  $$('.page').forEach(p => p.classList.remove('active'));
+  $$('.nav-btn').forEach(b => b.classList.remove('active'));
+  $('#page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'profiles') loadProfiles();
+  if (name === 'proxies') loadProxies();
+  if (name === 'extensions') loadExtensions();
+  if (name === 'sync') loadSyncPage();
+  if (name === 'api') loadApiPage();
+  if (name === 'theme') renderThemePage();
+  if (name === 'settings') loadSettingsPage();
+}
+
+function switchModalTab(paneId, btn) {
+  $$('#profileModal .tab-pane').forEach(p => p.classList.remove('active'));
+  $$('#profileModal .tab-btn').forEach(b => b.classList.remove('active'));
+  $('#'+paneId).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ---------------- Profiles ----------------
+async function loadGroups() {
+  const r = await apiGet('/api/v1/groups');
+  G.groups = r.data || [];
+  const cur = $('#filterGroup').value || 'all';
+  $('#filterGroup').innerHTML = `<option value="all">全部分组</option>` + G.groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+  $('#filterGroup').value = cur;
+}
+
+async function createGroupPrompt() {
+  const name = prompt('请输入新分组名称：');
+  if (!name || !name.trim()) return;
+  const r = await apiPost('/api/v1/groups', { name: name.trim() });
+  if (r.ok) { await loadGroups(); toast('分组创建成功'); } else toast(r.error || '创建失败');
+}
+
+async function loadProfiles() {
+  const gid = $('#filterGroup').value || 'all';
+  const kw = $('#searchInput').value || '';
+  const r = await apiGet(`/api/v1/profiles?group_id=${encodeURIComponent(gid)}&keyword=${encodeURIComponent(kw)}`);
+  G.profiles = r.data || [];
+  const gmap = Object.fromEntries(G.groups.map(g => [g.id, g.name]));
+  const kmap = { auto:'自动优选', fingerprint_chromium:'FP-Chromium', chrome:'Chrome', edge:'Edge', custom:'自定义' };
+
+  let runCnt = 0;
+  $('#profilesTbody').innerHTML = G.profiles.map(p => {
+    if (p.running) runCnt++;
+    const fp = p.fingerprint || {};
+    const ep = p.effective_proxy;
+    const pxHtml = !ep ? '直连 (Direct)' : `${ep.protocol.toUpperCase()} ${(ep.username||ep.password)?'🔐 ':''}${esc(ep.host)}:${ep.port}${p.last_ip?`<div class="sub-line">${esc(p.last_ip)} ${esc(p.last_country)}</div>`:''}`;
+    const stHtml = p.running
+      ? `<span class="pill pill-run">● 运行 :${p.session?.cdp_port||''}</span>`
+      : `<span class="pill pill-stop">● 已停止</span>`;
+    return `<tr ondblclick="${p.running ? `focusProfile('${p.id}')` : `startProfile('${p.id}')`}">
+      <td><input type="checkbox" class="prof-chk" value="${p.id}" /></td>
+      <td><strong>#${p.serial_no} ${esc(p.name)}</strong><div class="sub-line">[${esc(gmap[p.group_id]||'默认分组')}]</div></td>
+      <td>${stHtml}</td>
+      <td>${kmap[p.kernel_type]||'自动'} · ${esc(fp.os||'Win')} ${fp.screen_width||1920}×${fp.screen_height||1080}<div class="sub-line">${esc(fp.timezone||'')} · Seed:${String(fp.seed||'').slice(0,6)}</div></td>
+      <td>${pxHtml}</td>
+      <td>${esc(p.notes || p.tags || '-')}</td>
+      <td>
+        <div class="row" style="gap:4px">
+          ${p.running
+            ? `<button class="btn btn-danger btn-sm" onclick="stopProfile('${p.id}')">关闭</button>`
+            : `<button class="btn btn-primary btn-sm" onclick="startProfile('${p.id}')">启动</button>`}
+          <button class="btn btn-sm" onclick="openProfileModal('${p.id}')">编辑</button>
+          <button class="btn btn-sm" onclick="openCookieModal('${p.id}')">Cookie</button>
+          ${p.running ? `<button class="btn btn-sm" title="打开指纹检测页" onclick="apiPost('/api/v1/profiles/${p.id}/check-fp',{})">🔍</button>` : ''}
+          <button class="btn btn-sm" title="克隆" onclick="cloneProfile('${p.id}')">克隆</button>
+          <button class="btn btn-sm" title="导出备份" onclick="backupProfile('${p.id}')">备份</button>
+          <button class="btn btn-sm" title="删除" onclick="deleteProfile('${p.id}','${esc(p.name)}')">删</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="7" style="text-align:center;padding:42px;color:var(--text-muted)">暂无指纹环境，点击右上角「＋ 新建环境」立即开始</td></tr>`;
+
+  $('#statRunning').textContent = `运行中环境：${runCnt} 个`;
+}
+
+function toggleSelectAll(checked) { $$('.prof-chk').forEach(c => c.checked = checked); }
+function selectedIds() { return $$('.prof-chk:checked').map(c => c.value); }
+
+async function startProfile(id) {
+  toast('正在启动环境...');
+  const r = await apiPost(`/api/v1/profiles/${id}/start`, {});
+  if (!r.ok) toast('启动失败: ' + r.error); else toast('环境已启动 (CDP :' + r.data.cdp_port + ')');
+  loadProfiles();
+}
+async function stopProfile(id) { await apiPost(`/api/v1/profiles/${id}/stop`, {}); toast('已关闭环境'); loadProfiles(); }
+async function focusProfile(id) { await apiPost(`/api/v1/profiles/${id}/focus`, {}); }
+async function cloneProfile(id) {
+  const r = await apiPost(`/api/v1/profiles/${id}/clone`, { copy_data: false });
+  if (r.ok) { toast('已克隆全新指纹副本'); loadProfiles(); }
+}
+async function backupProfile(id) {
+  const r = await apiPost(`/api/v1/profiles/${id}/backup`, {});
+  if (r.ok) toast('备份已保存: ' + r.path); else if (!r.cancelled) toast(r.error || '备份失败');
+}
+async function restoreBackup() {
+  const r = await apiPost('/api/v1/profiles/restore', {});
+  if (r.ok) { toast('已恢复环境: ' + r.data.name); loadProfiles(); } else if (!r.cancelled) toast(r.error || '恢复失败');
+}
+async function deleteProfile(id, name) {
+  if (!confirm(`确定删除环境「${name}」及全部本地缓存吗？`)) return;
+  await apiDel(`/api/v1/profiles/${id}`);
+  toast('已删除环境'); loadProfiles();
+}
+async function batchStart() {
+  const ids = selectedIds(); if (!ids.length) return toast('请先勾选环境');
+  for (const id of ids) await apiPost(`/api/v1/profiles/${id}/start`, {});
+  toast(`已启动 ${ids.length} 个环境`); loadProfiles();
+}
+async function batchStop() {
+  const ids = selectedIds();
+  if (!ids.length) { if (!confirm('未勾选特定环境，是否关闭全部运行中的窗口？')) return; await apiPost('/api/v1/profiles/stop-all', {}); }
+  else { for (const id of ids) await apiPost(`/api/v1/profiles/${id}/stop`, {}); }
+  toast('批量关闭完成'); loadProfiles();
+}
+async function batchDelete() {
+  const ids = selectedIds(); if (!ids.length) return toast('请先勾选环境');
+  if (!confirm(`确定删除选中的 ${ids.length} 个环境及本地数据吗？`)) return;
+  for (const id of ids) await apiDel(`/api/v1/profiles/${id}`);
+  toast('已批量删除'); loadProfiles();
+}
+async function tileWindows(cols) {
+  const r = await apiPost('/api/v1/windows/tile', { cols });
+  toast(`已平铺 ${r.tiled || 0} 个运行中窗口`);
+}
+
+// ---------------- Profile Edit Modal ----------------
+async function openProfileModal(id) {
+  G.editingId = id;
+  G.lastTestedIp = null;
+  await Promise.all([loadGroups(), loadProxies(), loadExtensions()]);
+  $('#pmGroup').innerHTML = G.groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+  $('#pmProxyPool').innerHTML = G.proxies.map(p => `<option value="${esc(p.id)}">${esc(p.name)} [${p.protocol.toUpperCase()} ${esc(p.host)}:${p.port}] ${esc(p.last_country||'')}</option>`).join('');
+
+  let p = null;
+  if (id) {
+    const r = await apiGet(`/api/v1/profiles/${id}`);
+    p = r.data;
+    $('#pmTitle').textContent = '编辑指纹环境 · ' + (p?.name || '');
+  } else {
+    $('#pmTitle').textContent = '新建指纹环境';
+  }
+
+  const fp = p ? p.fingerprint : (await apiPost('/api/v1/fingerprint/random', { os:'Windows' })).data;
+  G.editingFp = fp;
+
+  $('#pmName').value = p?.name || '';
+  $('#pmGroup').value = p?.group_id || 'default';
+  $('#pmKernel').value = p?.kernel_type || 'auto';
+  $('#pmKernelPath').value = p?.kernel_path || '';
+  $('#pmKernelPathRow').style.display = ($('#pmKernel').value === 'custom') ? 'contents' : 'none';
+  $('#pmWinW').value = p?.window_width || 1280;
+  $('#pmWinH').value = p?.window_height || 860;
+  $('#pmTags').value = p?.tags || '';
+  $('#pmUrls').value = p?.startup_urls || '';
+  $('#pmNotes').value = p?.notes || '';
+
+  $('#pmProxyMode').value = p?.proxy_mode || 'direct';
+  if (p?.proxy_id) $('#pmProxyPool').value = p.proxy_id;
+  $('#pmProxyProto').value = p?.proxy_protocol || 'socks5';
+  $('#pmProxyHost').value = p?.proxy_host || '';
+  $('#pmProxyPort').value = p?.proxy_port || 7890;
+  $('#pmProxyUser').value = p?.proxy_user || '';
+  $('#pmProxyPass').value = p?.proxy_pass || '';
+  $('#pmQuickProxy').value = '';
+  $('#pmProxyBanner').className = 'banner';
+  $('#pmProxyBanner').textContent = '提示：点击上方检测按钮，可自动获取出口 IP、地区、延迟并同步到指纹参数。';
+  updateProxyModeUi();
+  fillFpFields(fp);
+
+  const enabledExts = new Set(p ? (p.extensions || []) : G.extensions.filter(e=>e.enabled_by_default).map(e=>e.id));
+  $('#pmExtChecks').innerHTML = G.extensions.length
+    ? G.extensions.map(e => `<label class="row"><input type="checkbox" class="pm-ext-cb" value="${e.id}" ${enabledExts.has(e.id)?'checked':''} /> ${esc(e.name)} <span class="sub-line">(${esc(e.path)})</span></label>`).join('')
+    : '<div class="sub-line">暂无扩展，请先在「扩展中心」添加</div>';
+  $('#pmCookies').value = p?.pending_cookies_json || '';
+
+  switchModalTab('pm-basic', $('#profileModal .tab-btn'));
+  openModal('profileModal');
+}
+
+function updateProxyModeUi() {
+  const m = $('#pmProxyMode').value;
+  $('#pmPoolBox').style.display = m === 'pool' ? 'grid' : 'none';
+  $('#pmCustomBox').style.display = m === 'custom' ? 'grid' : 'none';
+}
+
+function fillFpFields(fp) {
+  $('#fpOs').value = fp.os || 'Windows';
+  $('#fpSeed').value = fp.seed || 12345678;
+  $('#fpUa').value = fp.user_agent || '';
+  $('#fpSw').value = fp.screen_width || 1920;
+  $('#fpSh').value = fp.screen_height || 1080;
+  $('#fpDpr').value = fp.device_pixel_ratio || 1;
+  $('#fpCpu').value = String(fp.hardware_concurrency || 8);
+  $('#fpMem').value = String(fp.device_memory || 8);
+  $('#fpVendor').value = fp.webgl_vendor || '';
+  $('#fpRenderer').value = fp.webgl_renderer || '';
+  $('#fpTz').value = fp.timezone || 'America/New_York';
+  $('#fpLang').value = fp.language || 'en-US';
+  $('#fpWebrtc').value = fp.webrtc_mode || 'disabled';
+  $('#fpCanvas').checked = fp.canvas_mode !== 'off';
+  $('#fpWebgl').checked = fp.webgl_mode !== 'off';
+  $('#fpAudio').checked = fp.audio_mode !== 'off';
+  $('#fpRects').checked = fp.client_rects_mode !== 'off';
+  $('#fpNative').checked = fp.prefer_native_kernel_fp !== false;
+}
+
+async function randomizeFp() {
+  const r = await apiPost('/api/v1/fingerprint/random', { os: $('#fpOs').value, timezone: $('#fpTz').value, language: $('#fpLang').value });
+  G.editingFp = r.data;
+  fillFpFields(r.data);
+  toast('已生成全新一致指纹');
+}
+
+async function parseQuickProxy() {
+  const r = await apiPost('/api/v1/proxies/parse', { raw: $('#pmQuickProxy').value, default_protocol: $('#pmProxyProto').value });
+  if (!r.ok) return toast(r.error);
+  $('#pmProxyProto').value = r.data.protocol;
+  $('#pmProxyHost').value = r.data.host;
+  $('#pmProxyPort').value = r.data.port;
+  $('#pmProxyUser').value = r.data.username;
+  $('#pmProxyPass').value = r.data.password;
+  toast('代理参数解析成功');
+}
+
+async function testProfileProxy() {
+  const mode = $('#pmProxyMode').value;
+  let body = { mode };
+  if (mode === 'custom') {
+    body = { mode:'custom', protocol:$('#pmProxyProto').value, host:$('#pmProxyHost').value, port:+$('#pmProxyPort').value, username:$('#pmProxyUser').value, password:$('#pmProxyPass').value };
+  } else if (mode === 'pool') {
+    const px = G.proxies.find(x => x.id === $('#pmProxyPool').value);
+    if (!px) return toast('代理池为空');
+    body = { mode:'custom', protocol:px.protocol, host:px.host, port:px.port, username:px.username, password:px.password };
+  }
+  $('#btnPmTestPx').disabled = true;
+  $('#pmProxyBanner').className = 'banner';
+  $('#pmProxyBanner').textContent = '⏳ 正在检测代理连通性与出口地理信息...';
+  const r = await apiPost('/api/v1/proxies/check', body);
+  $('#btnPmTestPx').disabled = false;
+  if (!r.ok) {
+    $('#pmProxyBanner').className = 'banner err';
+    $('#pmProxyBanner').textContent = '❌ 检测失败：' + (r.data?.error || '连接超时');
+    return;
+  }
+  const d = r.data;
+  G.lastTestedIp = d;
+  $('#pmProxyBanner').className = 'banner ok';
+  $('#pmProxyBanner').textContent = `✅ 连通成功 | IP: ${d.ip} | ${d.country} ${d.city} | 时区: ${d.timezone} | 延迟: ${d.latency_ms} ms（已同步至指纹）`;
+  if (d.timezone) $('#fpTz').value = d.timezone;
+  if (r.suggested_lang) $('#fpLang').value = r.suggested_lang;
+  if (G.editingFp && d.lat != null && d.lon != null) { G.editingFp.geo_latitude = d.lat; G.editingFp.geo_longitude = d.lon; }
+}
+
+async function saveProfileModal() {
+  const os = $('#fpOs').value;
+  const plat = os === 'macOS' ? 'MacIntel' : (os === 'Linux' ? 'Linux x86_64' : 'Win32');
+  const lang = $('#fpLang').value.trim() || 'en-US';
+  const fp = Object.assign({}, G.editingFp || {}, {
+    os, platform: plat,
+    seed: +$('#fpSeed').value || 12345678,
+    user_agent: $('#fpUa').value.trim(),
+    screen_width: +$('#fpSw').value || 1920,
+    screen_height: +$('#fpSh').value || 1080,
+    device_pixel_ratio: +$('#fpDpr').value || 1,
+    hardware_concurrency: +$('#fpCpu').value || 8,
+    device_memory: +$('#fpMem').value || 8,
+    webgl_vendor: $('#fpVendor').value.trim(),
+    webgl_renderer: $('#fpRenderer').value.trim(),
+    timezone: $('#fpTz').value.trim() || 'America/New_York',
+    language: lang,
+    languages: [lang, lang.split('-')[0]],
+    webrtc_mode: $('#fpWebrtc').value,
+    canvas_mode: $('#fpCanvas').checked ? 'noise' : 'off',
+    webgl_mode: $('#fpWebgl').checked ? 'noise' : 'off',
+    audio_mode: $('#fpAudio').checked ? 'noise' : 'off',
+    client_rects_mode: $('#fpRects').checked ? 'noise' : 'off',
+    prefer_native_kernel_fp: $('#fpNative').checked,
+  });
+
+  const payload = {
+    name: $('#pmName').value.trim(),
+    group_id: $('#pmGroup').value || 'default',
+    kernel_type: $('#pmKernel').value,
+    kernel_path: $('#pmKernelPath').value.trim(),
+    window_width: +$('#pmWinW').value || 1280,
+    window_height: +$('#pmWinH').value || 860,
+    tags: $('#pmTags').value.trim(),
+    startup_urls: $('#pmUrls').value.trim(),
+    notes: $('#pmNotes').value.trim(),
+    proxy_mode: $('#pmProxyMode').value,
+    proxy_id: $('#pmProxyPool').value || '',
+    proxy_protocol: $('#pmProxyProto').value,
+    proxy_host: $('#pmProxyHost').value.trim(),
+    proxy_port: +$('#pmProxyPort').value || 0,
+    proxy_user: $('#pmProxyUser').value.trim(),
+    proxy_pass: $('#pmProxyPass').value.trim(),
+    fingerprint: fp,
+    extensions: $$('.pm-ext-cb:checked').map(c => c.value),
+    pending_cookies_json: $('#pmCookies').value.trim(),
+  };
+  if (G.lastTestedIp) { payload.last_ip = G.lastTestedIp.ip; payload.last_country = G.lastTestedIp.country; }
+
+  const r = G.editingId
+    ? await apiPut(`/api/v1/profiles/${G.editingId}`, payload)
+    : await apiPost('/api/v1/profiles', payload);
+  if (!r.ok) return toast(r.error || '保存失败');
+  closeModal('profileModal');
+  toast(G.editingId ? '环境已更新' : '环境创建成功');
+  loadProfiles();
+}
+
+// ---------------- Cookies Modal ----------------
+function openCookieModal(pid) {
+  G.cookieProfileId = pid;
+  const p = G.profiles.find(x => x.id === pid);
+  $('#ckTitle').textContent = 'Cookie 管理 · ' + (p?.name || pid);
+  $('#ckText').value = p?.pending_cookies_json || '';
+  if (p?.running) {
+    $('#ckBanner').className = 'banner ok';
+    $('#ckBanner').textContent = `🟢 当前环境运行中 (CDP :${p.session?.cdp_port})：支持一键实时导出和写入 Cookie。`;
+  } else {
+    $('#ckBanner').className = 'banner';
+    $('#ckBanner').textContent = '⚪ 当前环境未启动：导入时将暂存为预置 Cookie，下次启动自动注入；导出需先启动环境。';
+  }
+  openModal('cookieModal');
+}
+
+async function exportCookies(fmt) {
+  const r = await apiGet(`/api/v1/profiles/${G.cookieProfileId}/cookies?format=${fmt}`);
+  if (!r.ok) return toast(r.error || '导出失败');
+  $('#ckText').value = fmt === 'netscape' ? r.text : JSON.stringify(r.cookies, null, 2);
+  toast(`已导出 ${r.count} 条 Cookie`);
+}
+
+async function importCookies() {
+  const text = $('#ckText').value.trim();
+  if (!text) return toast('请先粘贴 Cookie 内容');
+  const r = await apiPost(`/api/v1/profiles/${G.cookieProfileId}/cookies`, { text });
+  if (!r.ok) return toast(r.error || '写入失败');
+  toast(r.mode === 'live_cdp' ? `已实时写入 ${r.imported} 条 Cookie` : `已暂存 ${r.imported} 条预置 Cookie`);
+}
+
+// ---------------- Proxies ----------------
+async function loadProxies() {
+  const r = await apiGet('/api/v1/proxies');
+  G.proxies = r.data || [];
+  $('#proxiesTbody').innerHTML = G.proxies.map(p => {
+    const lat = p.last_latency_ms >= 0 ? `${p.last_latency_ms} ms` : '-';
+    const col = p.last_latency_ms >= 0 ? (p.last_latency_ms < 400 ? '#34d399' : '#fbbf24') : 'var(--text-muted)';
+    return `<tr>
+      <td><strong>${esc(p.name)}</strong></td>
+      <td>${esc(p.protocol.toUpperCase())}</td>
+      <td>${esc(p.host)}:${p.port}</td>
+      <td>${(p.username||p.password)?'🔐 有':'无'}</td>
+      <td>${p.last_ip ? `${esc(p.last_ip)} (${esc(p.last_country)})` : '未检测'}</td>
+      <td style="color:${col}">${esc(p.last_timezone||'-')}<div class="sub-line" style="color:${col}">${lat}</div></td>
+      <td>
+        <button class="btn btn-sm" onclick="testOneProxy('${p.id}')">检测</button>
+        <button class="btn btn-sm" onclick="delProxy('${p.id}')">删除</button>
+      </td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="7" style="text-align:center;padding:36px;color:var(--text-muted)">代理池为空，点击右上角导入代理</td></tr>`;
+}
+
+async function submitBatchProxies() {
+  const r = await apiPost('/api/v1/proxies', { default_protocol: $('#batchPxProto').value, text: $('#batchPxText').value });
+  if (!r.ok) return toast('未识别到有效代理格式');
+  closeModal('proxyModal'); $('#batchPxText').value = '';
+  toast(`已成功导入 ${r.added} 条代理`); loadProxies();
+}
+async function testOneProxy(id) {
+  toast('正在检测代理...');
+  const r = await apiPost(`/api/v1/proxies/${id}/check`, {});
+  toast(r.ok ? `代理可用 (${r.data.ip}, ${r.data.latency_ms}ms)` : `检测失败: ${r.data?.error}`);
+  loadProxies();
+}
+async function testAllProxies() {
+  if (!G.proxies.length) return toast('代理池为空');
+  $('#btnTestAllPx').disabled = true;
+  let ok = 0;
+  for (const p of G.proxies) {
+    const r = await apiPost(`/api/v1/proxies/${p.id}/check`, {});
+    if (r.ok) ok++;
+    await loadProxies();
+  }
+  $('#btnTestAllPx').disabled = false;
+  toast(`全部测速完成，可用 ${ok}/${G.proxies.length} 条`);
+}
+async function delProxy(id) { await apiDel(`/api/v1/proxies/${id}`); loadProxies(); }
+
+// ---------------- Extensions ----------------
+async function loadExtensions() {
+  const r = await apiGet('/api/v1/extensions');
+  G.extensions = r.data || [];
+  $('#extsTbody').innerHTML = G.extensions.map(e => `<tr>
+    <td><strong>${esc(e.name)}</strong></td>
+    <td style="font-size:12px;color:var(--text-muted)">${esc(e.path)}</td>
+    <td><input type="checkbox" ${e.enabled_by_default?'checked':''} onchange="apiPost('/api/v1/extensions/${e.id}/toggle',{enabled:this.checked})" /></td>
+    <td><button class="btn btn-sm" onclick="apiDel('/api/v1/extensions/${e.id}').then(loadExtensions)">移除</button></td>
+  </tr>`).join('') || `<tr><td colspan="4" style="text-align:center;padding:36px;color:var(--text-muted)">暂无扩展，点击右上角添加解压后的扩展文件夹</td></tr>`;
+}
+async function pickExtensionFolder() {
+  const r = await apiPost('/api/v1/extensions/pick', {});
+  if (r.ok) { toast('已添加扩展'); loadExtensions(); } else if (!r.cancelled) toast(r.error || '添加失败');
+}
+
+// ---------------- Window Sync ----------------
+async function loadSyncPage() {
+  const r = await apiGet('/api/v1/windows/sync/status');
+  G.syncActive = !!r.active;
+  const sessions = r.sessions || [];
+  $('#syncMaster').innerHTML = sessions.map(s => `<option value="${s.profile_id}">${esc(s.profile_name)} (PID:${s.pid} / :${s.cdp_port})</option>`).join('') || '<option value="">暂无运行中窗口</option>';
+  $('#syncSlavesBox').innerHTML = sessions.map(s => `<label class="row"><input type="checkbox" class="sync-slave" value="${s.profile_id}" checked /> ${esc(s.profile_name)} <span class="sub-line">(PID:${s.pid} / CDP:${s.cdp_port})</span></label>`).join('') || '<div class="sub-line">请先在「环境管理」启动至少 2 个环境</div>';
+  updateSyncUi();
+}
+function updateSyncUi() {
+  const btn = $('#btnToggleSync');
+  if (G.syncActive) {
+    btn.className = 'btn btn-danger'; btn.textContent = '■ 停止实时同步';
+    $('#syncBanner').className = 'banner ok'; $('#syncBanner').textContent = '🟢 实时键鼠同步已开启：在主控窗口内点击、滚动、打字将实时同步到所有受控窗口！';
+  } else {
+    btn.className = 'btn btn-success'; btn.textContent = '▶ 开启实时键鼠同步';
+    $('#syncBanner').className = 'banner'; $('#syncBanner').textContent = '当前状态：未开启同步。请先启动至少 2 个环境，选择主控并勾选受控窗口。';
+  }
+}
+async function toggleSync() {
+  if (G.syncActive) {
+    await apiPost('/api/v1/windows/sync/stop', {});
+    G.syncActive = false; updateSyncUi(); toast('已停止实时同步'); return;
+  }
+  const master_id = $('#syncMaster').value;
+  const slave_ids = $$('.sync-slave:checked').map(c => c.value);
+  const r = await apiPost('/api/v1/windows/sync/start', { master_id, slave_ids });
+  if (!r.ok) return toast(r.error || '无法开启同步');
+  G.syncActive = true; updateSyncUi(); toast(r.message);
+}
+async function broadcast(action, arg) {
+  const profile_ids = $$('.sync-slave:checked').map(c => c.value);
+  if (!profile_ids.length) return toast('请先勾选运行中的窗口');
+  if ((action === 'navigate' || action === 'text') && !arg) return;
+  const r = await apiPost('/api/v1/windows/broadcast', { profile_ids, action, arg });
+  toast(`已向 ${r.count} 个窗口广播动作`);
+}
+
+// ---------------- Local API ----------------
+async function loadApiPage() {
+  await loadProfiles();
+  $('#apiHealthBadge').textContent = `🟢 运行中 http://127.0.0.1:${G.apiPort}`;
+  $('#apiProfileSelect').innerHTML = G.profiles.map(p => `<option value="${p.id}">#${p.serial_no} ${esc(p.name)} (${p.id})</option>`).join('') || '<option value="<profile_id>">请先创建环境</option>';
+  renderApiSnippet();
+}
+function renderApiSnippet() {
+  const pid = $('#apiProfileSelect').value || '<profile_id>';
+  $('#apiCode').value = `# === 乐游指纹浏览器 (LYPOWER v2.0.0) Local API 自动化示例 ===
+#   GET    http://127.0.0.1:${G.apiPort}/api/v1/health
+#   GET    http://127.0.0.1:${G.apiPort}/api/v1/profiles
+#   POST   http://127.0.0.1:${G.apiPort}/api/v1/profiles/<id>/start
+#   POST   http://127.0.0.1:${G.apiPort}/api/v1/profiles/<id>/stop
+#   GET    http://127.0.0.1:${G.apiPort}/api/v1/profiles/<id>/cookies
+#   POST   http://127.0.0.1:${G.apiPort}/api/v1/profiles/<id>/cookies
+#   POST   http://127.0.0.1:${G.apiPort}/api/v1/windows/tile
+
+import requests
+from playwright.sync_api import sync_playwright
+
+API = "http://127.0.0.1:${G.apiPort}/api/v1"
+PROFILE_ID = "${pid}"
+
+s = requests.Session(); s.trust_env = False
+resp = s.post(f"{API}/profiles/{PROFILE_ID}/start").json()
+cdp_http = resp["data"]["http_endpoint"]
+print("CDP 地址:", cdp_http)
+
+with sync_playwright() as p:
+    browser = p.chromium.connect_over_cdp(cdp_http)
+    ctx = browser.contexts[0]
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    page.goto("https://browserleaks.com/javascript")
+    print("页面标题:", page.title())`;
+}
+
+// ---------------- Theme Studio ----------------
+function renderThemePage() {
+  const cur = G.theme;
+  $('#presetGrid').innerHTML = Object.entries(THEME_PRESETS).map(([k, m]) => `
+    <div class="preset-card ${cur.preset===k?'selected':''}" onclick="selectPreset('${k}')">
+      <div class="preset-bar" style="background:linear-gradient(90deg,${m.a1},${m.a2})"></div>
+      <div class="preset-name">${m.name} · ${m.is_dark?'深色':'亮色'}</div>
+      <div class="preset-desc">${m.desc}</div>
+    </div>`).join('');
+
+  const meta = THEME_PRESETS[cur.preset] || THEME_PRESETS.aurora_blue;
+  $('#customAccentInput').value = cur.custom_accent || meta.a1;
+  $('#accentHexLbl').textContent = cur.custom_accent ? `自定义 (${cur.custom_accent})` : `预设色 (${meta.a1})`;
+  $('#themeBackdrop').value = cur.backdrop || 'acrylic';
+  $('#slBg').value = cur.bg_opacity; $('#lblBg').textContent = cur.bg_opacity + '%';
+  $('#slCard').value = cur.card_opacity; $('#lblCard').textContent = cur.card_opacity + '%';
+  $('#slWin').value = cur.window_opacity; $('#lblWin').textContent = cur.window_opacity + '%';
+  $('#cbAurora').checked = !!cur.aurora_glow;
+  $('#cbCompact').checked = !!cur.compact_mode;
+}
+
+function applyThemeCss(saveBackend) {
+  const t = G.theme;
+  const m = THEME_PRESETS[t.preset] || THEME_PRESETS.aurora_blue;
+  const a1 = t.custom_accent || m.a1;
+  const a2 = t.custom_accent || m.a2;
+  const root = document.documentElement.style;
+  root.setProperty('--a1', a1);
+  root.setProperty('--a2', a2);
+  root.setProperty('--base-rgb', m.base);
+  root.setProperty('--surf-rgb', m.surf);
+  root.setProperty('--side-rgb', m.side);
+  root.setProperty('--glow1', t.custom_accent ? a1 + '38' : m.g1);
+  root.setProperty('--glow2', t.custom_accent ? a2 + '2e' : m.g2);
+  root.setProperty('--bg-a', t.backdrop === 'none' ? '1' : String((t.bg_opacity / 100).toFixed(2)));
+  root.setProperty('--card-a', String((t.card_opacity / 100).toFixed(2)));
+
+  document.body.classList.toggle('light-theme', !m.is_dark);
+  document.body.classList.toggle('aurora', !!t.aurora_glow);
+  document.body.classList.toggle('compact-mode', !!t.compact_mode);
+
+  // 同步通知 Rust 底层实时刷新 Win11 DWM Acrylic / Mica / 窗口透明度
+  apiPost('/api/v1/theme', {
+    backdrop: t.backdrop,
+    is_dark: m.is_dark,
+    border_hex: m.border,
+    window_opacity: t.window_opacity,
+    save: !!saveBackend,
+    config: t,
+  });
+}
+
+function selectPreset(k) {
+  G.theme.preset = k; G.theme.custom_accent = '';
+  applyThemeCss(true); renderThemePage();
+  toast('已切换主题：' + THEME_PRESETS[k].name);
+}
+function onCustomAccent(hex) { G.theme.custom_accent = hex; applyThemeCss(true); renderThemePage(); }
+function clearCustomAccent() { G.theme.custom_accent = ''; applyThemeCss(true); renderThemePage(); }
+function onThemeSlider(save) {
+  G.theme.bg_opacity = +$('#slBg').value; $('#lblBg').textContent = G.theme.bg_opacity + '%';
+  G.theme.card_opacity = +$('#slCard').value; $('#lblCard').textContent = G.theme.card_opacity + '%';
+  G.theme.window_opacity = +$('#slWin').value; $('#lblWin').textContent = G.theme.window_opacity + '%';
+  applyThemeCss(save);
+}
+function onThemeControlChange(save) {
+  G.theme.backdrop = $('#themeBackdrop').value;
+  G.theme.aurora_glow = $('#cbAurora').checked;
+  G.theme.compact_mode = $('#cbCompact').checked;
+  applyThemeCss(save);
+}
+function resetTheme() {
+  G.theme = { preset:'aurora_blue', custom_accent:'', backdrop:'acrylic', bg_opacity:68, card_opacity:54, window_opacity:100, aurora_glow:true, compact_mode:false };
+  applyThemeCss(true); renderThemePage(); toast('已恢复默认「极光深海」主题');
+}
+
+// ---------------- Settings & Kernels ----------------
+async function loadSettingsPage() {
+  const [kr, sr] = await Promise.all([apiGet('/api/v1/kernels'), apiGet('/api/v1/settings')]);
+  const ks = kr.data || {};
+  $('#kernelsBox').innerHTML = ['fingerprint_chromium','chrome','edge'].map(k => {
+    const x = ks[k]; if (!x) return '';
+    return x.installed
+      ? `<div>✅ <strong>${esc(x.name)}</strong> ${x.version?`(v${esc(x.version)})`:''}<div class="sub-line">${esc(x.path)}</div></div>`
+      : `<div>⚪ <strong>${esc(x.name)}</strong> <span class="sub-line">— 未安装</span></div>`;
+  }).join('');
+  $('#fpPathInput').value = kr.fp_chromium_path || '';
+
+  const s = sr.data || {};
+  $('#cbLowMem').checked = (s.low_memory_mode ?? '1') === '1';
+  $('#defaultUrlInput').value = s.default_startup_url || '';
+  $('#apiPortInput').value = s.api_port || G.apiPort;
+
+  const pref = ks.fingerprint_chromium?.installed ? 'FP-Chromium 🟢' : (ks.chrome?.installed ? 'Chrome 🟡' : (ks.edge?.installed ? 'Edge 🟡' : '未检测到 🔴'));
+  $('#statKernel').textContent = '首选内核：' + pref;
+}
+async function pickKernelPath() {
+  const r = await apiPost('/api/v1/kernels/pick', {});
+  if (r.ok && r.path) $('#fpPathInput').value = r.path;
+}
+async function saveFpPath() {
+  await apiPost('/api/v1/settings', { fp_chromium_path: $('#fpPathInput').value.trim() });
+  toast('内核路径已更新并重新探测'); loadSettingsPage();
+}
+async function saveGeneralSettings() {
+  await apiPost('/api/v1/settings', {
+    low_memory_mode: $('#cbLowMem').checked ? '1' : '0',
+    default_startup_url: $('#defaultUrlInput').value.trim(),
+    api_port: String(+$('#apiPortInput').value || 50325),
+  });
+  toast('系统设置已保存');
+}
+
+// ---------------- Boot ----------------
+async function boot() {
+  const [hr, tr] = await Promise.all([apiGet('/api/v1/health'), apiGet('/api/v1/theme')]);
+  if (hr.api_port) { G.apiPort = hr.api_port; $('#statApi').textContent = `Local API：:${G.apiPort} 🟢`; }
+  if (tr.ok && tr.data) G.theme = Object.assign(G.theme, tr.data);
+  applyThemeCss(false);
+  await loadGroups();
+  await loadProfiles();
+  await loadSettingsPage();
+  // 每 3 秒轻刷运行状态
+  setInterval(() => { if ($('#page-profiles').classList.contains('active')) loadProfiles(); }, 3000);
+}
+boot();
+</script>
+</body>
+</html>
