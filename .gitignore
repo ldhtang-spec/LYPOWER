@@ -1,0 +1,15 @@
+# Build outputs
+/target/
+/dist/
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.zip
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

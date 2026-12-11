@@ -1,0 +1,49 @@
+[package]
+name = "lypower"
+version = "2.0.0"
+edition = "2021"
+description = "乐游指纹浏览器 (LYPOWER) - 使用 Rust 编写的轻量级 Windows 11 亚克力毛玻璃指纹浏览器管理端"
+
+[[bin]]
+name = "LYPOWER"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "process"] }
+axum = "0.7"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rusqlite = { version = "0.32", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "socks", "rustls-tls"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+rand = "0.8"
+uuid = { version = "1.11", features = ["v4"] }
+base64 = "0.22"
+url = "2.5"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+tao = "0.30"
+wry = "0.47"
+rfd = "0.15"
+parking_lot = "0.12"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_Controls",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
